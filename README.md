@@ -10,6 +10,40 @@ trustlessly on-chain.
 - 🧩 **Stripe-like DX** — `paymentIntents.create`, `webhooks.verify`.
 - 🌐 **Open network** — no lock-in: any nodeit can settle your payments, and anyone can run one.
 
+## Listing charges and totals
+
+```ts
+const page = await relay.paymentIntents.list({ limit: 50, status: 'settled' })
+const next = await relay.paymentIntents.list({
+  limit: 50,
+  status: 'settled',
+  starting_after: page.data.at(-1)?.id,
+})
+```
+
+`status`, `created_gte` (included) and `created_lt` (not included, Unix seconds)
+narrow the list, newest first. `has_more` says whether there are more in the
+direction you asked for: walk it with `starting_after` (older) or
+`ending_before` (newer). `offset` jumps to a page by its number, up to 100000;
+it does not combine with the cursors.
+
+```ts
+const summary = await relay.paymentIntents.summary({
+  from: 1793512800, // included
+  to: 1796104800, // not included
+  interval: 'day',
+  timezone: 'America/Mexico_City',
+})
+console.log(summary.totals.net, summary.series)
+```
+
+Amounts are USDC base units (6 decimals). `totals`, `series` and `activity` count
+what settled in the period; `outcomes`, what was created in it. The same cursors
+work in `webhooks.listDeadLetters`.
+
+Both need your secret key: with a publishable key (`pk_…`) they are
+`insufficient_permissions`.
+
 ## Install
 
 ```bash

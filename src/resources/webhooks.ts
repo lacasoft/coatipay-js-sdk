@@ -1,7 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { WebhookEvent, WebhookEventType } from '@lacasoft/coatipay-protocol'
 import type { CoatiPayConfig } from '../lib/types'
-import { request } from '../lib/types'
+import { consulta, request } from '../lib/types'
+import type { ListCursors } from './payment-intents'
 
 /**
  * Default tolerance for the `t=` timestamp in the signature header.
@@ -112,12 +113,15 @@ export class Webhooks {
   }
 
   /** Deliveries that exhausted their retries, newest first. Secret key. */
-  async listDeadLetters(params: { limit?: number } = {}): Promise<{
+  async listDeadLetters(params: ListCursors = {}): Promise<{
     data: DeadLetter[]
     has_more: boolean
   }> {
-    const query = params.limit !== undefined ? `?limit=${encodeURIComponent(params.limit)}` : ''
-    return request(this.config, { method: 'GET', path: `/webhooks/dead_letters${query}` })
+    const qs = consulta(params)
+    return request(this.config, {
+      method: 'GET',
+      path: `/webhooks/dead_letters${qs ? `?${qs}` : ''}`,
+    })
   }
 
   /**

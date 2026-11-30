@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.2 — 2026-11-30
+
+### Added
+
+- `paymentIntents.summary({ from, to, interval?, timezone? })`: totals, outcomes,
+  series by hour or day, and activity of a period.
+- `paymentIntents.list` accepts `ending_before`, `offset`, `status`,
+  `created_gte` and `created_lt`.
+- `webhooks.listDeadLetters` accepts `starting_after` and `ending_before`.
+- Types `ListCursors`, `ListPaymentIntentsParams`, `PaymentSummary`,
+  `PaymentSummaryAmounts` and `PaymentSummaryParams`.
+
+### Changed
+
+- **The API no longer lists charges with a publishable key (`pk_…`)**, nor
+  returns `client_secret` to one: `list` and `summary` need the secret key.
+  This is the API's behavior with any SDK version.
+- **An unknown cursor is now a 400 `invalid_request`**; the API used to return
+  an empty list. Also with any SDK version.
+
 ## 0.2.1 — 2026-11-19
 
 Security fixes. **Upgrade if you use `x402.middleware()` with Fastify, or pass

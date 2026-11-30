@@ -115,3 +115,12 @@ const esObjeto = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v)
 
 export { NetworkError }
+
+// La consulta de una petición: lo que no se da (o va vacío) no se manda.
+export function consulta(params: object): string {
+  const qs = new URLSearchParams()
+  for (const [clave, valor] of Object.entries(params)) {
+    if (valor !== undefined && valor !== null && valor !== '') qs.set(clave, String(valor))
+  }
+  return qs.toString()
+}
