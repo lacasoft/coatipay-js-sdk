@@ -78,6 +78,11 @@ export type {
 } from './resources/webhooks'
 export { WebhookSignatureError } from './resources/webhooks'
 export type {
+  ListCursors,
+  ListPaymentIntentsParams,
+  PaymentSummary,
+  PaymentSummaryAmounts,
+  PaymentSummaryParams,
   SubmitAuthorizationBatchResponse,
   SubmitAuthorizationResponse,
 } from './resources/payment-intents'

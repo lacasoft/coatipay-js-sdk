@@ -245,6 +245,51 @@ describe('paymentIntents.list', () => {
     expect(url).toContain('limit=50')
     expect(url).not.toContain('starting_after')
   })
+
+  it('manda los filtros, el salto y el cursor hacia lo nuevo con los nombres de la API', async () => {
+    mockFetch.mockResolvedValueOnce(mockFetchResponse({ data: [], has_more: false }))
+    await client.paymentIntents.list({
+      limit: 20,
+      ending_before: 'pi_a',
+      offset: 40,
+      status: 'settled',
+      created_gte: 1_790_000_000,
+      created_lt: 1_790_086_400,
+    })
+    expect(Object.fromEntries(new URL(mockFetch.mock.calls[0]![0] as string).searchParams)).toEqual({
+      limit: '20',
+      ending_before: 'pi_a',
+      offset: '40',
+      status: 'settled',
+      created_gte: '1790000000',
+      created_lt: '1790086400',
+    })
+  })
+
+  it('lo que no se da, o va vacío, no se manda', async () => {
+    mockFetch.mockResolvedValueOnce(mockFetchResponse({ data: [], has_more: false }))
+    await client.paymentIntents.list({ limit: 0, starting_after: '', status: undefined })
+    expect(mockFetch.mock.calls[0]![0]).toBe('https://api.test.coatipay.com/v1/payment_intents?')
+  })
+})
+
+describe('paymentIntents.summary', () => {
+  it('pide el periodo, con la zona codificada, y devuelve el resumen', async () => {
+    const resumen = { totals: { net: 985_000 }, series: [], activity: [] }
+    mockFetch.mockResolvedValueOnce(mockFetchResponse(resumen))
+    const r = await client.paymentIntents.summary({
+      from: 1_790_000_000,
+      to: 1_790_086_400,
+      interval: 'hour',
+      timezone: 'America/Mexico_City',
+    })
+    const [url, opts] = mockFetch.mock.calls[0]!
+    expect(url).toBe(
+      'https://api.test.coatipay.com/v1/payment_intents/summary?from=1790000000&to=1790086400&interval=hour&timezone=America%2FMexico_City',
+    )
+    expect(opts.method).toBe('GET')
+    expect(r.totals.net).toBe(985_000)
+  })
 })
 
 describe('error handling', () => {

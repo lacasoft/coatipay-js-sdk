@@ -301,6 +301,24 @@ describe('Webhooks — DLQ', () => {
     expect(r.data[0]?.delivery_id).toBe('whd_1')
   })
 
+  it('listDeadLetters pasa el cursor, y sin nada no lleva consulta', async () => {
+    for (const [params, query] of [
+      [{ starting_after: 'dlq_1' }, '?starting_after=dlq_1'],
+      [{ limit: 5, ending_before: 'dlq_2' }, '?limit=5&ending_before=dlq_2'],
+      [undefined, ''],
+    ] as const) {
+      mockFetch.mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        json: () => Promise.resolve({ data: [], has_more: false }),
+      })
+      await client.webhooks.listDeadLetters(params)
+      expect(mockFetch.mock.calls.at(-1)![0]).toBe(
+        `https://api.test.coatipay.com/v1/webhooks/dead_letters${query}`,
+      )
+    }
+  })
+
   it('replayDeadLetter pide POST /webhooks/dead_letters/:id/replay', async () => {
     mockFetch.mockResolvedValueOnce({
       ok: true,

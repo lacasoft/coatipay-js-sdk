@@ -10,7 +10,7 @@ import {
   signReceiveAuthorization,
 } from '../lib/eip712'
 import type { CoatiPayConfig } from '../lib/types'
-import { request } from '../lib/types'
+import { consulta, request } from '../lib/types'
 
 export interface SubmitAuthorizationResponse {
   /** Echoed intent id. */
@@ -26,6 +26,68 @@ export interface SubmitAuthorizationBatchResponse {
   results: Array<{ intent_id: string; status: 'queued' | 'rejected'; reason?: string }>
   queued: number
   rejected: number
+}
+
+/** Cursors of a paginated list. Use one of them, not both. */
+export interface ListCursors {
+  /** How many per page, up to 100. */
+  limit?: number | undefined
+  /** Id of the last item you have: the next page (older). */
+  starting_after?: string | undefined
+  /** Id of the first item you have: the previous page (newer). */
+  ending_before?: string | undefined
+}
+
+export interface ListPaymentIntentsParams extends ListCursors {
+  /**
+   * How many to skip, to jump to a page by its number (up to 100000). Not with
+   * the cursors. New charges shift the rows: fix `created_lt`, or walk the list
+   * with `starting_after`.
+   */
+  offset?: number | undefined
+  status?: PaymentIntent['status'] | undefined
+  /** Created at or after this instant (Unix seconds). */
+  created_gte?: number | undefined
+  /** Created before this instant (Unix seconds). */
+  created_lt?: number | undefined
+}
+
+export interface PaymentSummaryParams {
+  /** Start, included (Unix seconds). */
+  from: number
+  /** End, not included (Unix seconds). */
+  to: number
+  /** `hour` (up to 31 days) or `day` (up to 366; default). */
+  interval?: 'hour' | 'day' | undefined
+  /** IANA zone where days and hours are cut (default `UTC`). */
+  timezone?: string | undefined
+}
+
+/** Amounts in USDC base units (6 decimals). */
+export interface PaymentSummaryAmounts {
+  gross: number
+  fees: number
+  /** What reached the merchant's wallet: `gross - fees`. */
+  net: number
+  settled_count: number
+}
+
+export interface PaymentSummary {
+  from: number
+  to: number
+  interval: 'hour' | 'day'
+  timezone: string
+  /** Payments settled in the period. */
+  totals: PaymentSummaryAmounts & {
+    /** From creation to settlement; includes the time the payer took. */
+    median_settlement_seconds: number | null
+  }
+  /** Charges created in the period, by their current status. */
+  outcomes: Record<PaymentIntent['status'], number>
+  /** In order and without gaps; adds up to `totals`. */
+  series: Array<PaymentSummaryAmounts & { start: number }>
+  /** Settled payments by weekday (1 = Monday … 7) and hour, in `timezone`. */
+  activity: Array<{ weekday: number; hour: number; settled_count: number }>
 }
 
 export class PaymentIntents {
@@ -77,19 +139,31 @@ export class PaymentIntents {
   }
 
   /**
-   * List payment intents for the authenticated merchant.
+   * List payment intents, newest first. `has_more`: there are more in the
+   * direction you asked for. Secret key.
+   *
+   * @example
+   * const page = await relay.paymentIntents.list({ limit: 50, status: 'settled' })
    */
-  async list(params?: { limit?: number; starting_after?: string }): Promise<{
+  async list(params: ListPaymentIntentsParams = {}): Promise<{
     data: PaymentIntent[]
     has_more: boolean
   }> {
-    const qs = new URLSearchParams()
-    if (params?.limit) qs.set('limit', String(params.limit))
-    if (params?.starting_after) qs.set('starting_after', params.starting_after)
-
     return request(this.config, {
       method: 'GET',
-      path: `/payment_intents?${qs.toString()}`,
+      // `limit: 0` siempre fue «sin límite propio».
+      path: `/payment_intents?${consulta({ ...params, limit: params?.limit || undefined })}`,
+    })
+  }
+
+  /**
+   * Totals of a period: amounts, what happened to the charges, a series by hour
+   * or day, and activity by weekday and hour. USDC only. Secret key.
+   */
+  async summary(params: PaymentSummaryParams): Promise<PaymentSummary> {
+    return request(this.config, {
+      method: 'GET',
+      path: `/payment_intents/summary?${consulta(params)}`,
     })
   }
 
